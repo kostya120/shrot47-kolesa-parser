@@ -1,0 +1,46 @@
+# Dependencies and generated output
+node_modules/
+dist/
+build/
+coverage/
+.wrangler/
+.cache/
+*.tsbuildinfo
+*.log
+
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key
+*.pfx
+*.p12
+credentials.json
+secrets.json
+.npmrc
+wrangler.local.toml
+wrangler.local.jsonc
+
+# Local data: never commit real listing dumps, credentials or databases
+data/raw/
+data/private/
+data/exports/
+downloads/
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+
+# Editor/OS and Python tooling
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.venv/
+__pycache__/
+.pytest_cache/
