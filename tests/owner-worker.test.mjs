@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../cloudflare/owner-parser/index.mjs';
+import worker from '../cloudflare_worker/src/index.mjs';
 
 const endpoint = 'https://owner.example.invalid';
 const baseEnv = () => ({
