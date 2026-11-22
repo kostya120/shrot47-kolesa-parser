@@ -1,7 +1,7 @@
 # Owner-only Cloudflare Price Parser: operation and safety
 
 ## Scope
-The Cloudflare Worker `shrot47-price-parser-owner` is an isolated owner-only production entrypoint. It is not the WhatsApp bot and is not linked to the `agent-commerce-analytics-template` Worker. The repository's `cloudflare/owner-parser/index.mjs` is the versioned runtime source; the JSON contract remains `1.0.0`.
+The Cloudflare Worker `shrot47-price-parser-owner` is an isolated owner-only production entrypoint. It is not the WhatsApp bot and is not linked to the `agent-commerce-analytics-template` Worker. The repository's `cloudflare_worker/src/index.mjs` is the versioned runtime source; the JSON contract remains `1.0.0`.
 
 ## Protected endpoints
 - `GET /health` and `GET /api/v1/health`: authenticated owner's liveness response.
