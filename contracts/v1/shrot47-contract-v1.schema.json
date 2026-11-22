@@ -1,0 +1,1717 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shrot47.kz/schemas/kolesa-parser/v1",
+  "title": "SHROT47 Parser ↔ Price Agent contract",
+  "version": "1.0.0",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/SearchRequest"
+    },
+    {
+      "$ref": "#/$defs/SearchAccepted"
+    },
+    {
+      "$ref": "#/$defs/Job"
+    },
+    {
+      "$ref": "#/$defs/SearchResult"
+    },
+    {
+      "$ref": "#/$defs/ListingDecision"
+    },
+    {
+      "$ref": "#/$defs/Health"
+    },
+    {
+      "$ref": "#/$defs/Ready"
+    },
+    {
+      "$ref": "#/$defs/ErrorInfo"
+    }
+  ],
+  "$defs": {
+    "SchemaVersion": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "Exact contract schema version for v1.0.0. Future minor versions (e.g. 1.1.0) receive their own versioned schema file."
+    },
+    "Uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "DisqualifyingReasonCode": {
+      "type": "string",
+      "description": "Reason codes that independently justify excluding a listing from price calculation.",
+      "enum": [
+        "NEEDS_REVIEW_LOW_SCORE",
+        "PART_TYPE_MISMATCH",
+        "VEHICLE_MISMATCH",
+        "GENERATION_MISMATCH",
+        "ENGINE_MISMATCH",
+        "SIDE_MISMATCH",
+        "POSITION_MISMATCH",
+        "TRANSMISSION_MISMATCH",
+        "OEM_MISMATCH",
+        "PRICE_MISSING",
+        "PRICE_NON_NUMERIC",
+        "PRICE_ZERO_OR_NEGATIVE",
+        "PRICE_NEGOTIABLE",
+        "PRICE_ON_REQUEST",
+        "DELIVERY_PRICE",
+        "RENTAL_PRICE",
+        "REPAIR_SERVICE",
+        "KIT_PRICE",
+        "WHOLE_VEHICLE",
+        "WANTED_AD",
+        "CONDITIONAL_PRICE",
+        "STATISTICAL_OUTLIER_SEGMENTED",
+        "DUPLICATE_GROUPED",
+        "SEGMENT_MISMATCH",
+        "SYNTHETIC_DATA",
+        "STALE_DATA",
+        "INVALID_LISTING",
+        "MANUAL_EXCLUDE"
+      ]
+    },
+    "Filters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "make": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "generation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        },
+        "year_from": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1950,
+          "maximum": 2100
+        },
+        "year_to": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1950,
+          "maximum": 2100
+        },
+        "body_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        },
+        "engine_volume_l": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 20
+        },
+        "engine_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 20
+        },
+        "fuel_type": {
+          "enum": [
+            "PETROL",
+            "DIESEL",
+            "LPG",
+            "HYBRID",
+            "ELECTRIC",
+            null
+          ]
+        },
+        "transmission_type": {
+          "enum": [
+            "MANUAL",
+            "AUTOMATIC",
+            "CVT",
+            "DSG",
+            "ROBOTIZED",
+            null
+          ]
+        },
+        "transmission_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 20
+        },
+        "part_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "oem_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        },
+        "side": {
+          "enum": [
+            "LEFT",
+            "RIGHT",
+            "BOTH",
+            null
+          ]
+        },
+        "position": {
+          "enum": [
+            "FRONT",
+            "REAR",
+            "CENTER",
+            null
+          ]
+        },
+        "condition": {
+          "enum": [
+            "USED_ORIGINAL",
+            "NEW_ORIGINAL",
+            "NEW_AFTERMARKET",
+            "REMANUFACTURED",
+            "FAULTY",
+            "FOR_PARTS",
+            "UNKNOWN",
+            null
+          ]
+        },
+        "region": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        }
+      }
+    },
+    "Limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_listings": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 100
+        },
+        "max_pages": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 5
+        },
+        "max_search_variants": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 5
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 900,
+          "default": 300
+        }
+      }
+    },
+    "SearchRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "query",
+        "idempotency_key",
+        "mode",
+        "sources"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "filters": {
+          "$ref": "#/$defs/Filters"
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "kolesa_kz",
+              "fixture"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 1,
+          "uniqueItems": true
+        },
+        "mode": {
+          "enum": [
+            "LIVE",
+            "FIXTURE"
+          ]
+        },
+        "cache_policy": {
+          "enum": [
+            "USE_FRESH",
+            "BYPASS"
+          ],
+          "default": "USE_FRESH"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "client_request_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "LIVE"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "sources": {
+                "const": [
+                  "kolesa_kz"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "FIXTURE"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "sources": {
+                "const": [
+                  "fixture"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "JobStatus": {
+      "enum": [
+        "QUEUED",
+        "RUNNING",
+        "COMPLETED",
+        "PARTIAL_RESULT",
+        "NEEDS_CLARIFICATION",
+        "SOURCE_BLOCKED",
+        "SOURCE_UNAVAILABLE",
+        "RATE_LIMITED",
+        "PARSER_STRUCTURE_CHANGED",
+        "FAILED",
+        "CANCELLED"
+      ]
+    },
+    "ErrorInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error_code",
+        "message"
+      ],
+      "properties": {
+        "error_code": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]+$"
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "retry_after_seconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "request_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "details": {
+          "type": "object"
+        }
+      }
+    },
+    "SearchAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "job_id",
+        "status",
+        "created_at",
+        "idempotent_replay",
+        "links"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "job_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "status": {
+          "$ref": "#/$defs/JobStatus"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$|[+-]\\d{2}:\\d{2}$"
+        },
+        "idempotent_replay": {
+          "type": "boolean"
+        },
+        "links": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "job",
+            "results"
+          ],
+          "properties": {
+            "job": {
+              "type": "string",
+              "minLength": 1
+            },
+            "results": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "Job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "job_id",
+        "status",
+        "created_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "job_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "status": {
+          "$ref": "#/$defs/JobStatus"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$|[+-]\\d{2}:\\d{2}$"
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "finished_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "progress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pages_fetched": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "listings_collected": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "error": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ErrorInfo"
+            }
+          ]
+        }
+      }
+    },
+    "SourceStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "status",
+        "checked_at"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "kolesa_kz",
+            "fixture"
+          ]
+        },
+        "status": {
+          "enum": [
+            "OK",
+            "PARTIAL",
+            "DISABLED_BY_POLICY",
+            "SOURCE_BLOCKED",
+            "SOURCE_UNAVAILABLE",
+            "RATE_LIMITED",
+            "PARSER_STRUCTURE_CHANGED"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "http_status": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 100,
+          "maximum": 599
+        },
+        "retry_after_seconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "adapter_version": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "checked_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$|[+-]\\d{2}:\\d{2}$"
+        }
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "location",
+        "quote",
+        "extractor_version"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "location": {
+          "enum": [
+            "TITLE",
+            "DESCRIPTION",
+            "ATTRIBUTE_TABLE",
+            "STRUCTURED_DATA",
+            "PRICE_BLOCK",
+            "URL"
+          ]
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "extractor_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      }
+    },
+    "NormalizedAttributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "make": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "generation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        },
+        "year_from": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1950,
+          "maximum": 2100
+        },
+        "year_to": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1950,
+          "maximum": 2100
+        },
+        "body_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        },
+        "engine_volume_l": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 20
+        },
+        "engine_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 20
+        },
+        "fuel_type": {
+          "enum": [
+            "PETROL",
+            "DIESEL",
+            "LPG",
+            "HYBRID",
+            "ELECTRIC",
+            null
+          ]
+        },
+        "transmission_type": {
+          "enum": [
+            "MANUAL",
+            "AUTOMATIC",
+            "CVT",
+            "DSG",
+            "ROBOTIZED",
+            null
+          ]
+        },
+        "transmission_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 20
+        },
+        "part_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "oem_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        },
+        "side": {
+          "enum": [
+            "LEFT",
+            "RIGHT",
+            "BOTH",
+            null
+          ]
+        },
+        "position": {
+          "enum": [
+            "FRONT",
+            "REAR",
+            "CENTER",
+            null
+          ]
+        },
+        "condition": {
+          "enum": [
+            "USED_ORIGINAL",
+            "NEW_ORIGINAL",
+            "NEW_AFTERMARKET",
+            "REMANUFACTURED",
+            "FAULTY",
+            "FOR_PARTS",
+            "UNKNOWN",
+            null
+          ]
+        }
+      }
+    },
+    "Observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seen_at",
+        "url"
+      ],
+      "properties": {
+        "seen_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$|[+-]\\d{2}:\\d{2}$"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "maxLength": 1000
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/Uuid"
+        }
+      }
+    },
+    "Listing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "source_listing_id",
+        "url",
+        "title",
+        "description",
+        "raw_price_text",
+        "observed_price",
+        "currency",
+        "price_parse_status",
+        "attributes_raw",
+        "attributes_normalized",
+        "city",
+        "published_at",
+        "fetched_at",
+        "listing_status",
+        "seller_type",
+        "evidence",
+        "snapshot_id",
+        "content_hash",
+        "observations",
+        "is_synthetic",
+        "extraction_warnings"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "kolesa_kz",
+            "fixture"
+          ]
+        },
+        "source_listing_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "maxLength": 1000
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 20000
+        },
+        "raw_price_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200,
+          "description": "Price exactly as shown, e.g. '35 000 ₸' or 'Договорная'."
+        },
+        "observed_price": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Parsed number; null if missing/non-numeric. Never 0 as placeholder."
+        },
+        "currency": {
+          "enum": [
+            "KZT",
+            "USD",
+            "EUR",
+            "RUB",
+            null
+          ]
+        },
+        "price_parse_status": {
+          "enum": [
+            "PARSED",
+            "NON_NUMERIC",
+            "MISSING",
+            "AMBIGUOUS"
+          ]
+        },
+        "attributes_raw": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "maxProperties": 60
+        },
+        "attributes_normalized": {
+          "$ref": "#/$defs/NormalizedAttributes"
+        },
+        "city": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "published_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "fetched_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$|[+-]\\d{2}:\\d{2}$"
+        },
+        "listing_status": {
+          "enum": [
+            "ACTIVE",
+            "INACTIVE",
+            "REMOVED",
+            "UNKNOWN"
+          ]
+        },
+        "seller_type": {
+          "enum": [
+            "PRIVATE",
+            "BUSINESS",
+            "UNKNOWN"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "content_hash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Observation"
+          },
+          "minItems": 1
+        },
+        "is_synthetic": {
+          "type": "boolean"
+        },
+        "extraction_warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]+$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "price_parse_status": {
+                "const": "PARSED"
+              }
+            },
+            "required": [
+              "price_parse_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "observed_price": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "currency": {
+                "enum": [
+                  "KZT",
+                  "USD",
+                  "EUR",
+                  "RUB"
+                ]
+              },
+              "evidence": {
+                "contains": {
+                  "properties": {
+                    "field": {
+                      "enum": [
+                        "observed_price",
+                        "raw_price_text",
+                        "price"
+                      ]
+                    },
+                    "location": {
+                      "enum": [
+                        "PRICE_BLOCK",
+                        "STRUCTURED_DATA"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "location"
+                  ]
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "observed_price": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "kolesa_kz"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "url": {
+                "pattern": "^https://(?:www\\.)?kolesa\\.kz/"
+              },
+              "is_synthetic": {
+                "const": false
+              },
+              "observations": {
+                "items": {
+                  "properties": {
+                    "url": {
+                      "pattern": "^https://(?:www\\.)?kolesa\\.kz/"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "fixture"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "url": {
+                "pattern": "^https://fixture\\.invalid/"
+              },
+              "is_synthetic": {
+                "const": true
+              },
+              "observations": {
+                "items": {
+                  "properties": {
+                    "url": {
+                      "pattern": "^https://fixture\\.invalid/"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SearchResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "job_id",
+        "mode",
+        "status",
+        "query",
+        "source_statuses",
+        "fetched_at",
+        "data_as_of",
+        "cache",
+        "listings",
+        "warnings",
+        "counts",
+        "pagination",
+        "rules_version"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "job_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "mode": {
+          "enum": [
+            "LIVE",
+            "FIXTURE"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/JobStatus"
+        },
+        "query": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "raw",
+            "normalized",
+            "search_variants",
+            "clarifying_questions"
+          ],
+          "properties": {
+            "raw": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "normalized": {
+              "$ref": "#/$defs/Filters"
+            },
+            "search_variants": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "priority",
+                  "kind"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "priority": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "kind": {
+                    "enum": [
+                      "CANONICAL",
+                      "ALIAS",
+                      "TRANSLIT",
+                      "OEM"
+                    ]
+                  }
+                }
+              }
+            },
+            "clarifying_questions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 300
+              }
+            }
+          }
+        },
+        "source_statuses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceStatus"
+          },
+          "minItems": 1
+        },
+        "fetched_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "data_as_of": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "cache": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "hit"
+          ],
+          "properties": {
+            "hit": {
+              "type": "boolean"
+            },
+            "cached_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "ttl_seconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "listings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Listing"
+          },
+          "maxItems": 100
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]+$"
+          },
+          "uniqueItems": true
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "returned",
+            "seen",
+            "exact_duplicates_merged",
+            "price_missing_or_non_numeric",
+            "parse_errors"
+          ],
+          "properties": {
+            "returned": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "seen": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "exact_duplicates_merged": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "price_missing_or_non_numeric": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "parse_errors": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "pagination": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pages_fetched",
+            "pages_limit",
+            "truncated"
+          ],
+          "properties": {
+            "pages_fetched": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pages_limit": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "truncation_reason": {
+              "enum": [
+                "LISTING_LIMIT",
+                "PAGE_LIMIT",
+                "TIMEOUT",
+                "BUDGET",
+                "SOURCE_STOPPED",
+                null
+              ]
+            }
+          }
+        },
+        "rules_version": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "error": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ErrorInfo"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "LIVE"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "listings": {
+                "items": {
+                  "properties": {
+                    "is_synthetic": {
+                      "const": false
+                    },
+                    "source": {
+                      "const": "kolesa_kz"
+                    }
+                  }
+                }
+              },
+              "source_statuses": {
+                "items": {
+                  "properties": {
+                    "source": {
+                      "const": "kolesa_kz"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "FIXTURE"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "listings": {
+                "items": {
+                  "properties": {
+                    "is_synthetic": {
+                      "const": true
+                    },
+                    "source": {
+                      "const": "fixture"
+                    }
+                  }
+                }
+              },
+              "source_statuses": {
+                "items": {
+                  "properties": {
+                    "source": {
+                      "const": "fixture"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ListingDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "job_id",
+        "source",
+        "source_listing_id",
+        "snapshot_id",
+        "match_status",
+        "relevance_score",
+        "included_in_calculation",
+        "segment",
+        "reasons",
+        "decided_at",
+        "rules_version",
+        "model_version"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "job_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "source": {
+          "enum": [
+            "kolesa_kz",
+            "fixture"
+          ]
+        },
+        "source_listing_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "match_status": {
+          "enum": [
+            "VERIFIED_MATCH",
+            "LIKELY_MATCH",
+            "NEEDS_REVIEW",
+            "NO_MATCH",
+            "INVALID"
+          ]
+        },
+        "relevance_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "included_in_calculation": {
+          "type": "boolean"
+        },
+        "segment": {
+          "enum": [
+            "USED_ORIGINAL",
+            "NEW_ORIGINAL",
+            "NEW_AFTERMARKET",
+            "REMANUFACTURED",
+            "FAULTY",
+            "FOR_PARTS",
+            "UNKNOWN",
+            "KIT"
+          ]
+        },
+        "duplicate_group_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Uuid"
+            }
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "explanation"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "MATCH_VERIFIED",
+                  "MATCH_LIKELY",
+                  "NEEDS_REVIEW_LOW_SCORE",
+                  "PART_TYPE_MISMATCH",
+                  "VEHICLE_MISMATCH",
+                  "GENERATION_MISMATCH",
+                  "ENGINE_MISMATCH",
+                  "SIDE_MISMATCH",
+                  "POSITION_MISMATCH",
+                  "TRANSMISSION_MISMATCH",
+                  "OEM_MISMATCH",
+                  "PRICE_MISSING",
+                  "PRICE_NON_NUMERIC",
+                  "PRICE_ZERO_OR_NEGATIVE",
+                  "PRICE_NEGOTIABLE",
+                  "PRICE_ON_REQUEST",
+                  "DELIVERY_PRICE",
+                  "RENTAL_PRICE",
+                  "REPAIR_SERVICE",
+                  "KIT_PRICE",
+                  "WHOLE_VEHICLE",
+                  "WANTED_AD",
+                  "CONDITIONAL_PRICE",
+                  "STATISTICAL_OUTLIER_SEGMENTED",
+                  "DUPLICATE_GROUPED",
+                  "SEGMENT_MISMATCH",
+                  "SYNTHETIC_DATA",
+                  "STALE_DATA",
+                  "PROMPT_INJECTION_IGNORED",
+                  "INVALID_LISTING",
+                  "MANUAL_INCLUDE",
+                  "MANUAL_EXCLUDE"
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "evidence_refs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 60
+                }
+              }
+            }
+          }
+        },
+        "decided_by": {
+          "enum": [
+            "RULES",
+            "AI_VALIDATOR",
+            "STATISTICS",
+            "MANAGER"
+          ]
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$|[+-]\\d{2}:\\d{2}$"
+        },
+        "rules_version": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "model_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "included_in_calculation": {
+                "const": true
+              }
+            },
+            "required": [
+              "included_in_calculation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "match_status": {
+                "enum": [
+                  "VERIFIED_MATCH",
+                  "LIKELY_MATCH"
+                ]
+              },
+              "reasons": {
+                "not": {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "$ref": "#/$defs/DisqualifyingReasonCode"
+                      }
+                    },
+                    "required": [
+                      "code"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "included_in_calculation": {
+                "const": false
+              }
+            },
+            "required": [
+              "included_in_calculation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reasons": {
+                "contains": {
+                  "properties": {
+                    "code": {
+                      "$ref": "#/$defs/DisqualifyingReasonCode"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "match_status": {
+                "enum": [
+                  "NEEDS_REVIEW",
+                  "NO_MATCH",
+                  "INVALID"
+                ]
+              }
+            },
+            "required": [
+              "match_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "included_in_calculation": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Health": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "service",
+        "version",
+        "time"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ok"
+          ]
+        },
+        "service": {
+          "enum": [
+            "shrot47-kolesa-parser",
+            "shrot47-price-agent"
+          ]
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "time": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$|[+-]\\d{2}:\\d{2}$"
+        }
+      }
+    },
+    "Ready": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "checks",
+        "time"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ready",
+            "not_ready"
+          ]
+        },
+        "time": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$|[+-]\\d{2}:\\d{2}$"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "ok"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 300
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
