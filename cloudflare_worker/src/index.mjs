@@ -160,7 +160,12 @@ export default {
    try{identity=await ctx.access.getIdentity();}catch{return err('ACCESS_REQUIRED','Cloudflare Access identity unavailable',401);}
    if((identity?.email||'').toLowerCase()!==env.OWNER_EMAIL.toLowerCase())return err('FORBIDDEN','Owner only',403);
    const u=new URL(req.url);const p=u.pathname;
-   if(req.method==='GET' && p==='/api/v1/health')return response({status:'OK',service:'shrot47-price-parser',version:VERSION,time:stamp()});
+   if(req.method==='GET' && (p==='/health' || p==='/api/v1/health'))return response({status:'OK',service:'shrot47-price-parser',version:VERSION,time:stamp()});
+   if(req.method==='GET' && (p==='/ready' || p==='/api/v1/ready')) {
+     if(!env.JOBS) return response({status:'NOT_READY',reason:'DEPENDENCY_UNAVAILABLE',version:VERSION},503);
+     if(env.KOLESA_WRITTEN_PERMISSION !== 'true') return response({status:'NOT_READY',reason:'SOURCE_DISABLED_BY_POLICY',version:VERSION},503);
+     return response({status:'READY',version:VERSION});
+   }
    if(!env.JOBS) return err('DEPENDENCY_UNAVAILABLE','Global job/limiter binding missing',503);
    const stub=env.JOBS.get(env.JOBS.idFromName('global-kolesa-v1'));
    if(req.method==='POST' && p==='/api/v1/search') {
@@ -169,7 +174,15 @@ export default {
      let body;try{body=await req.json();}catch{return err('INVALID_JSON','Expected JSON object',400);}
      if(!validRequest(body))return err('INVALID_REQUEST','Invalid v1.0.0 LIVE SearchRequest (max_pages=1, max_listings<=20)',422);
      if(req.headers.has('idempotency-key')&&req.headers.get('idempotency-key')!==body.idempotency_key)return err('IDEMPOTENCY_MISMATCH','Header and body key differ',422);
+     // Source terms 5.3 require written permission from Kolesa, not just owner consent.
+     // Fail closed if the permission flag is absent; do not contact upstream.
+     if(env.KOLESA_WRITTEN_PERMISSION !== 'true') return err('SOURCE_DISABLED_BY_POLICY','Written Kolesa.kz authorization is required before LIVE collection',403);
      try{return await stub.fetch('https://internal/job',{method:'POST',body:JSON.stringify(body)});}catch{return err('DEPENDENCY_UNAVAILABLE','Job service unavailable',503);}
+   }
+   const ra=p.match(/^\/api\/v1\/results\/([0-9a-f-]{36})$/);
+   if(req.method==='GET' && ra) {
+     try{return await stub.fetch('https://internal/job?id='+encodeURIComponent(ra[1])+'&result=1');}
+     catch{return err('DEPENDENCY_UNAVAILABLE','Job service unavailable',503);}
    }
    const m=p.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})(\/results)?$/);
    if(req.method==='GET'&&m){
