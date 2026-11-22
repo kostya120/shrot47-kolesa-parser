@@ -1,0 +1,21 @@
+name: Owner Listings Worker Tests
+on:
+  pull_request:
+    paths:
+      - 'my_listings_worker/**'
+      - '.github/workflows/own-listings-tests.yml'
+  workflow_dispatch:
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: my_listings_worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run check
+      - run: npm test
