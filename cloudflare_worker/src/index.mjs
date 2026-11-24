@@ -6,6 +6,7 @@ const VERSION = '1.0.0';
 const SOURCE = 'kolesa_kz';
 const FETCH_GAP_MS = 5000;
 const ALLOWED_HOSTS = new Set(['kolesa.kz', 'www.kolesa.kz']);
+const REQUEST_KEYS = new Set(['schema_version','query','filters','limits','sources','mode','cache_policy','idempotency_key','client_request_id']);
 const response = (data, status=200, headers={}) => new Response(JSON.stringify(data), {
   status, headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}
 });
@@ -13,12 +14,20 @@ const err = (code, message, status=400, extra={}) => response({error_code:code,m
 const stamp = () => new Date().toISOString();
 function validRequest(body) {
   return body && typeof body==='object' && !Array.isArray(body) &&
+    Object.keys(body).every(key=>REQUEST_KEYS.has(key)) &&
     body.schema_version===VERSION && body.mode==='LIVE' &&
     Array.isArray(body.sources) && body.sources.length===1 && body.sources[0]===SOURCE &&
     typeof body.query==='string' && body.query.trim().length>0 && body.query.length<=2000 &&
     typeof body.idempotency_key==='string' && /^[A-Za-z0-9._:-]{8,128}$/.test(body.idempotency_key) &&
     (!body.limits || (body.limits.max_pages===undefined || body.limits.max_pages===1) &&
       (body.limits.max_listings===undefined || (Number.isInteger(body.limits.max_listings) && body.limits.max_listings>=1 && body.limits.max_listings<=20)));
+}
+function readiness(env) {
+  const checks=[
+    {name:'jobs',ok:Boolean(env.JOBS),detail:env.JOBS?null:'DEPENDENCY_UNAVAILABLE'},
+    {name:'kolesa_permission',ok:env.KOLESA_WRITTEN_PERMISSION==='true',detail:env.KOLESA_WRITTEN_PERMISSION==='true'?null:'SOURCE_DISABLED_BY_POLICY'},
+  ];
+  return {status:checks.every(check=>check.ok)?'ready':'not_ready',checks,time:stamp()};
 }
 function validateListingURL(href) {
   try {
@@ -160,17 +169,16 @@ export default {
    try{identity=await ctx.access.getIdentity();}catch{return err('ACCESS_REQUIRED','Cloudflare Access identity unavailable',401);}
    if((identity?.email||'').toLowerCase()!==env.OWNER_EMAIL.toLowerCase())return err('FORBIDDEN','Owner only',403);
    const u=new URL(req.url);const p=u.pathname;
-   if(req.method==='GET' && (p==='/health' || p==='/api/v1/health'))return response({status:'OK',service:'shrot47-price-parser',version:VERSION,time:stamp()});
+   if(req.method==='GET' && (p==='/health' || p==='/api/v1/health'))return response({status:'ok',service:'shrot47-kolesa-parser',version:VERSION,time:stamp()});
    if(req.method==='GET' && (p==='/ready' || p==='/api/v1/ready')) {
-     if(!env.JOBS) return response({status:'NOT_READY',reason:'DEPENDENCY_UNAVAILABLE',version:VERSION},503);
-     if(env.KOLESA_WRITTEN_PERMISSION !== 'true') return response({status:'NOT_READY',reason:'SOURCE_DISABLED_BY_POLICY',version:VERSION},503);
-     return response({status:'READY',version:VERSION});
+     const state=readiness(env);
+     return response(state,state.status==='ready'?200:503);
    }
    if(!env.JOBS) return err('DEPENDENCY_UNAVAILABLE','Global job/limiter binding missing',503);
    const stub=env.JOBS.get(env.JOBS.idFromName('global-kolesa-v1'));
    if(req.method==='POST' && p==='/api/v1/search') {
      const accept=req.headers.get('accept-contract-version');
-     if(accept!=='1.0' && accept!==VERSION)return err('CONTRACT_VERSION_UNSUPPORTED','Only 1.0 supported',406);
+     if(accept!==VERSION)return err('CONTRACT_VERSION_UNSUPPORTED','Only 1.0.0 supported',406);
      let body;try{body=await req.json();}catch{return err('INVALID_JSON','Expected JSON object',400);}
      if(!validRequest(body))return err('INVALID_REQUEST','Invalid v1.0.0 LIVE SearchRequest (max_pages=1, max_listings<=20)',422);
      if(req.headers.has('idempotency-key')&&req.headers.get('idempotency-key')!==body.idempotency_key)return err('IDEMPOTENCY_MISMATCH','Header and body key differ',422);
@@ -178,11 +186,6 @@ export default {
      // Fail closed if the permission flag is absent; do not contact upstream.
      if(env.KOLESA_WRITTEN_PERMISSION !== 'true') return err('SOURCE_DISABLED_BY_POLICY','Written Kolesa.kz authorization is required before LIVE collection',403);
      try{return await stub.fetch('https://internal/job',{method:'POST',body:JSON.stringify(body)});}catch{return err('DEPENDENCY_UNAVAILABLE','Job service unavailable',503);}
-   }
-   const ra=p.match(/^\/api\/v1\/results\/([0-9a-f-]{36})$/);
-   if(req.method==='GET' && ra) {
-     try{return await stub.fetch('https://internal/job?id='+encodeURIComponent(ra[1])+'&result=1');}
-     catch{return err('DEPENDENCY_UNAVAILABLE','Job service unavailable',503);}
    }
    const m=p.match(/^\/api\/v1\/jobs\/([0-9a-f-]{36})(\/results)?$/);
    if(req.method==='GET'&&m){

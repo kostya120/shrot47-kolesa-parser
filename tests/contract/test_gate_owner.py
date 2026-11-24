@@ -1,4 +1,5 @@
 import json
+import subprocess
 from copy import deepcopy
 from pathlib import Path
 
@@ -43,3 +44,10 @@ def test_mode_source_isolated():
     definition('SearchRequest').validate(x)
     x['sources']=['fixture']
     with pytest.raises(ValidationError):definition('SearchRequest').validate(x)
+
+def test_actual_worker_health_and_readiness_match_schema():
+    probe = Path(__file__).with_name('worker_contract_probe.mjs')
+    completed = subprocess.run(['node', str(probe)], check=True, capture_output=True, text=True)
+    output = json.loads(completed.stdout)
+    definition('Health').validate(output['health'])
+    definition('Ready').validate(output['ready'])
