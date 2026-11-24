@@ -80,13 +80,13 @@ async function extractListings(html, fetchedAt, limit) {
   await new HTMLRewriter().on('.a-card',cardHandler).on('.a-card a[href]',linkHandler)
     .on('.a-card__title',titleHandler).on('.a-card__price',priceHandler)
     .transform(new Response(html)).text();
-  const listings=[]; let unresolved=0;
+  const listings=[]; let unresolved=0, duplicates=0;
   const seen=new Set();
   for(const card of cards) {
     const url=validateListingURL(card.href);
     const id=(card.id||url?.match(/\/(?:a\/show|show)\/(\d+)/)?.[1]||'').trim();
     if(!id||!url||!card.title.trim()){unresolved++;continue;}
-    const k=id+'|'+url; if(seen.has(k))continue; seen.add(k);
+    const k=id.slice(0,100); if(seen.has(k)){duplicates++;continue;} seen.add(k);
     const title=redact(card.title).slice(0,500);
     const price=parsePrice(card.price);
     const evidence=[{field:'url',location:'URL',quote:url.slice(0,500),extractor_version:'cf-html-1.0.0'},
@@ -101,7 +101,7 @@ async function extractListings(html, fetchedAt, limit) {
       observations:[{seen_at:fetchedAt,url}],is_synthetic:false,extraction_warnings:price.warnings});
     if(listings.length>=limit)break;
   }
-  return {listings,unresolved,seen:cards.length};
+  return {listings,unresolved,duplicates,seen:cards.length};
 }
 function accepted(job, replay=false){return {schema_version:VERSION,job_id:job.job_id,status:job.status,created_at:job.created_at,idempotent_replay:replay,links:{job:'/api/v1/jobs/'+job.job_id,results:'/api/v1/jobs/'+job.job_id+'/results'}};}
 function searchResult(job, status, listings=[], sourceStatus='OK', warnings=[], stats={}) {
@@ -109,7 +109,7 @@ function searchResult(job, status, listings=[], sourceStatus='OK', warnings=[], 
     query:{raw:job.query,normalized:{},search_variants:[{text:job.query.slice(0,300),priority:1,kind:'CANONICAL'}],clarifying_questions:[]},
     source_statuses:[{source:SOURCE,status:sourceStatus,checked_at:at,adapter_version:'cf-html-1.0.0'}],
     fetched_at:at,data_as_of:at,cache:{hit:false},listings,warnings,
-    counts:{returned:listings.length,seen:stats.seen||0,exact_duplicates_merged:0,
+    counts:{returned:listings.length,seen:stats.seen||0,exact_duplicates_merged:stats.duplicates||0,
       price_missing_or_non_numeric:listings.filter(x=>x.price_parse_status!=='PARSED').length,parse_errors:stats.unresolved||0},
     pagination:{pages_fetched:stats.pages||0,pages_limit:1,truncated:false},rules_version:'cf-parser-1.0.0'};
 }
