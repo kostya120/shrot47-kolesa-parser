@@ -64,8 +64,11 @@ function parsePrice(text) {
   return {raw_price_text:s.slice(0,200),observed_price:amount,currency:'KZT',price_parse_status:'PARSED',warnings:[]};
 }
 function explicitOem(title) {
-  const matches = [...title.matchAll(/\bOEM\s*[:#]\s*([A-Z0-9][A-Z0-9-]{2,39})(?![A-Z0-9-])/gi)];
-  return matches.length === 1 ? {oem_number: matches[0][1].toUpperCase()} : {};
+  const matches = [...title.matchAll(/\bOEM\s*[:#]\s*(\S+)(?!\S)/gi)];
+  if (matches.length !== 1 || !/^[A-Z0-9][A-Z0-9-]{2,39}$/i.test(matches[0][1])) return {};
+  const tail = title.slice(matches[0].index + matches[0][0].length);
+  if (/^\s*[/,;|]/.test(tail)) return {};
+  return {oem_number: matches[0][1].toUpperCase()};
 }
 async function extractListings(html, fetchedAt, limit) {
   // Only known markup is accepted; unknown layouts are reported, never guessed.
