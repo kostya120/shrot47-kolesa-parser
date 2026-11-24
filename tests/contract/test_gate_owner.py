@@ -51,3 +51,7 @@ def test_actual_worker_health_and_readiness_match_schema():
     output = json.loads(completed.stdout)
     definition('Health').validate(output['health'])
     definition('Ready').validate(output['ready'])
+    definition('SearchAccepted').validate(output['accepted'])
+    definition('Job').validate(output['job'])
+    definition('SearchResult').validate(output['result'])
+    definition('ErrorInfo').validate(output['error'])

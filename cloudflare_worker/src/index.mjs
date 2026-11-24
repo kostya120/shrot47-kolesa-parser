@@ -9,6 +9,7 @@ const ALLOWED_HOSTS = new Set(['kolesa.kz', 'www.kolesa.kz']);
 const REQUEST_KEYS = new Set(['schema_version','query','filters','limits','sources','mode','cache_policy','idempotency_key','client_request_id']);
 const FILTER_KEYS = new Set(['make','model','generation','year_from','year_to','body_type','engine_volume_l','engine_code','fuel_type','transmission_type','transmission_code','part_name','oem_number','side','position','condition','region']);
 const LIMIT_KEYS = new Set(['max_listings','max_pages','max_search_variants','timeout_seconds']);
+const NUMERIC_FILTER_KEYS = new Set(['year_from','year_to','engine_volume_l']);
 const response = (data, status=200, headers={}) => new Response(JSON.stringify(data), {
   status, headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}
 });
@@ -19,9 +20,10 @@ function validRequest(body) {
   return body && typeof body==='object' && !Array.isArray(body) &&
     Object.keys(body).every(key=>REQUEST_KEYS.has(key)) &&
     (filters===undefined || (filters && typeof filters==='object' && !Array.isArray(filters) && Object.keys(filters).every(key=>FILTER_KEYS.has(key)))) &&
+    (filters===undefined || Object.entries(filters).every(([key,value])=>value===null || (NUMERIC_FILTER_KEYS.has(key)?typeof value==='number':typeof value==='string'))) &&
     (limits===undefined || (limits && typeof limits==='object' && !Array.isArray(limits) && Object.keys(limits).every(key=>LIMIT_KEYS.has(key)))) &&
     (body.cache_policy===undefined || ['USE_FRESH','BYPASS'].includes(body.cache_policy)) &&
-    (body.client_request_id===undefined || body.client_request_id===null || (typeof body.client_request_id==='string' && body.client_request_id.length<=200)) &&
+    (body.client_request_id===undefined || body.client_request_id===null || (typeof body.client_request_id==='string' && body.client_request_id.length<=128)) &&
     body.schema_version===VERSION && body.mode==='LIVE' &&
     Array.isArray(body.sources) && body.sources.length===1 && body.sources[0]===SOURCE &&
     typeof body.query==='string' && body.query.trim().length>0 && body.query.length<=2000 &&

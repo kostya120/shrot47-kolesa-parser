@@ -1,7 +1,13 @@
 import worker from '../../cloudflare_worker/src/index.mjs';
-
+const id='11111111-1111-4111-8111-111111111111', now='2026-11-22T04:00:00Z';
+const accepted={schema_version:'1.0.0',job_id:id,status:'QUEUED',created_at:now,idempotent_replay:false,links:{job:`/api/v1/jobs/${id}`,results:`/api/v1/jobs/${id}/results`}};
+const job={schema_version:'1.0.0',job_id:id,status:'QUEUED',created_at:now,started_at:null,finished_at:null};
+const result={schema_version:'1.0.0',job_id:id,mode:'LIVE',status:'COMPLETED',query:{raw:'Audi',normalized:{},search_variants:[],clarifying_questions:[]},source_statuses:[{source:'kolesa_kz',status:'OK',reason:null,http_status:200,retry_after_seconds:null,adapter_version:'probe',checked_at:now}],fetched_at:now,data_as_of:now,cache:{hit:false,cached_at:null,ttl_seconds:null},listings:[],warnings:[],counts:{returned:0,seen:0,exact_duplicates_merged:0,price_missing_or_non_numeric:0,parse_errors:0},pagination:{pages_fetched:1,pages_limit:1,truncated:false,truncation_reason:null},rules_version:'1.0.0'};
+const stub={fetch:async(input,init={})=>{const u=new URL(typeof input==='string'?input:input.url);const method=init.method||input.method||'GET';return new Response(JSON.stringify(method==='POST'?accepted:u.searchParams.get('result')==='1'?result:job),{status:method==='POST'?202:200});}};
 const ctx={access:{getIdentity:async()=>({email:'owner@example.invalid'})},waitUntil(){}};
-const jobs={idFromName:()=>({}),get:()=>({fetch:async()=>new Response('{}')})};
-const env={OWNER_EMAIL:'owner@example.invalid',JOBS:jobs,KOLESA_WRITTEN_PERMISSION:'true'};
-const call=async path=>await (await worker.fetch(new Request('https://example.invalid'+path),env,ctx)).json();
-console.log(JSON.stringify({health:await call('/api/v1/health'),ready:await call('/api/v1/ready')}));
+const env={OWNER_EMAIL:'owner@example.invalid',JOBS:{idFromName:()=>({}),get:()=>stub},KOLESA_WRITTEN_PERMISSION:'true'};
+const call=async(path,init)=>{const response=await worker.fetch(new Request('https://example.invalid'+path,init),env,ctx);return {status:response.status,body:await response.json()};};
+const request={schema_version:'1.0.0',query:'Audi',sources:['kolesa_kz'],mode:'LIVE',idempotency_key:'probe123'};
+const search=await call('/api/v1/search',{method:'POST',headers:{'Accept-Contract-Version':'1.0.0'},body:JSON.stringify(request)});
+const invalid=await call('/api/v1/search',{method:'POST',headers:{'Accept-Contract-Version':'1.0.0'},body:'{}'});
+console.log(JSON.stringify({health:(await call('/api/v1/health')).body,ready:(await call('/api/v1/ready')).body,accepted:search.body,job:(await call(`/api/v1/jobs/${id}`)).body,result:(await call(`/api/v1/jobs/${id}/results`)).body,error:invalid.body}));
