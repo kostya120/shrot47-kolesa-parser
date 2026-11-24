@@ -86,9 +86,10 @@ async function extractListings(html, fetchedAt, limit) {
     const url=validateListingURL(card.href);
     const id=(card.id||url?.match(/\/(?:a\/show|show)\/(\d+)/)?.[1]||'').trim();
     if(!id||!url||!card.title.trim()){unresolved++;continue;}
-    const k=id.slice(0,100); if(seen.has(k)){duplicates++;continue;} seen.add(k);
     const title=redact(card.title).slice(0,500);
     const price=parsePrice(card.price);
+    const k=JSON.stringify([id.slice(0,100),title,price.raw_price_text]);
+    if(seen.has(k)){duplicates++;continue;} seen.add(k);
     const evidence=[{field:'url',location:'URL',quote:url.slice(0,500),extractor_version:'cf-html-1.0.0'},
       {field:'title',location:'TITLE',quote:title.slice(0,500),extractor_version:'cf-html-1.0.0'}];
     if(price.raw_price_text) evidence.push({field:price.price_parse_status==='PARSED'?'observed_price':'raw_price_text',location:'PRICE_BLOCK',quote:redact(price.raw_price_text),extractor_version:'cf-html-1.0.0'});
