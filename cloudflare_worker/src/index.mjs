@@ -63,12 +63,16 @@ function parsePrice(text) {
   if(!Number.isSafeInteger(amount)||amount<=0) return {raw_price_text:s.slice(0,200),observed_price:null,currency:null,price_parse_status:'NON_NUMERIC',warnings:['PRICE_NON_NUMERIC']};
   return {raw_price_text:s.slice(0,200),observed_price:amount,currency:'KZT',price_parse_status:'PARSED',warnings:[]};
 }
+function explicitOem(title) {
+  const matches = [...title.matchAll(/\bOEM\s*[:#]\s*([A-Z0-9][A-Z0-9-]{2,39})(?![A-Z0-9-])/gi)];
+  return matches.length === 1 ? {oem_number: matches[0][1].toUpperCase()} : {};
+}
 async function extractListings(html, fetchedAt, limit) {
   // Only known markup is accepted; unknown layouts are reported, never guessed.
   const cards=[]; let current=null;
   const cardHandler={
     element(el) {
-      current={id:el.getAttribute('data-id')||el.getAttribute('data-listing-id'),href:null,title:'',price:'',text:''};
+      current={id:el.getAttribute('data-id')||el.getAttribute('data-listing-id'),href:null,title:'',price:'',city:'',text:''};
       cards.push(current);
       el.onEndTag(()=>{current=null;});
     },
@@ -77,8 +81,10 @@ async function extractListings(html, fetchedAt, limit) {
   const linkHandler={element(el){ if(current && !current.href)current.href=el.getAttribute('href'); }};
   const titleHandler={text(t){if(current && current.title.length<500)current.title+=t.text;}};
   const priceHandler={text(t){if(current && current.price.length<200)current.price+=t.text;}};
+  const cityHandler={text(t){if(current && current.city.length<100)current.city+=t.text;}};
   await new HTMLRewriter().on('.a-card',cardHandler).on('.a-card a[href]',linkHandler)
     .on('.a-card__title',titleHandler).on('.a-card__price',priceHandler)
+    .on('.a-card__city',cityHandler)
     .transform(new Response(html)).text();
   const listings=[]; let unresolved=0, duplicates=0;
   const seen=new Set();
@@ -88,15 +94,17 @@ async function extractListings(html, fetchedAt, limit) {
     if(!id||!url||!card.title.trim()){unresolved++;continue;}
     const title=redact(card.title).slice(0,500);
     const price=parsePrice(card.price);
-    const k=JSON.stringify([id.slice(0,100),title,price.raw_price_text]);
+    const city=redact(card.city).trim().slice(0,100)||null;
+    const k=JSON.stringify([id.slice(0,100),title,price.raw_price_text,city]);
     if(seen.has(k)){duplicates++;continue;} seen.add(k);
     const evidence=[{field:'url',location:'URL',quote:url.slice(0,500),extractor_version:'cf-html-1.0.0'},
       {field:'title',location:'TITLE',quote:title.slice(0,500),extractor_version:'cf-html-1.0.0'}];
     if(price.raw_price_text) evidence.push({field:price.price_parse_status==='PARSED'?'observed_price':'raw_price_text',location:'PRICE_BLOCK',quote:redact(price.raw_price_text),extractor_version:'cf-html-1.0.0'});
-    const hash=await sha256(title+'\n'+url+'\n'+(price.raw_price_text||''));
+    const hash=await sha256(JSON.stringify([title,url,price.raw_price_text,city]));
     listings.push({source:SOURCE,source_listing_id:id.slice(0,100),url,title,description:null,
       raw_price_text:price.raw_price_text,observed_price:price.observed_price,currency:price.currency,
-      price_parse_status:price.price_parse_status,attributes_raw:{},attributes_normalized:{},city:null,
+      price_parse_status:price.price_parse_status,attributes_raw:{},
+      attributes_normalized:explicitOem(title),city,
       published_at:null,fetched_at:fetchedAt,listing_status:'UNKNOWN',seller_type:'UNKNOWN',
       evidence,snapshot_id:crypto.randomUUID(),content_hash:'sha256:'+hash,
       observations:[{seen_at:fetchedAt,url}],is_synthetic:false,extraction_warnings:price.warnings});
