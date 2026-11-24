@@ -40,3 +40,7 @@ test('reject unknown request fields', async()=>{
  const body={schema_version:'1.0.0',mode:'LIVE',sources:['kolesa_kz'],query:'Audi',idempotency_key:'example123',unexpected:true};
  const r=await worker.fetch(new Request('https://example.com/api/v1/search',{method:'POST',body:JSON.stringify(body),headers:{'Accept-Contract-Version':'1.0.0'}}),bound,owner);assert.equal(r.status,422);
 });
+test('reject unknown nested filter fields', async()=>{
+ const body={schema_version:'1.0.0',mode:'LIVE',sources:['kolesa_kz'],query:'Audi',idempotency_key:'example123',filters:{make:'Audi',unknown:'x'}};
+ const r=await worker.fetch(new Request('https://example.com/api/v1/search',{method:'POST',body:JSON.stringify(body),headers:{'Accept-Contract-Version':'1.0.0'}}),bound,owner);assert.equal(r.status,422);
+});

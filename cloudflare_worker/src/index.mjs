@@ -7,20 +7,29 @@ const SOURCE = 'kolesa_kz';
 const FETCH_GAP_MS = 5000;
 const ALLOWED_HOSTS = new Set(['kolesa.kz', 'www.kolesa.kz']);
 const REQUEST_KEYS = new Set(['schema_version','query','filters','limits','sources','mode','cache_policy','idempotency_key','client_request_id']);
+const FILTER_KEYS = new Set(['make','model','generation','year_from','year_to','body_type','engine_volume_l','engine_code','fuel_type','transmission_type','transmission_code','part_name','oem_number','side','position','condition','region']);
+const LIMIT_KEYS = new Set(['max_listings','max_pages','max_search_variants','timeout_seconds']);
 const response = (data, status=200, headers={}) => new Response(JSON.stringify(data), {
   status, headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}
 });
 const err = (code, message, status=400, extra={}) => response({error_code:code,message,retryable:false,...extra},status);
 const stamp = () => new Date().toISOString();
 function validRequest(body) {
+  const filters=body?.filters,limits=body?.limits;
   return body && typeof body==='object' && !Array.isArray(body) &&
     Object.keys(body).every(key=>REQUEST_KEYS.has(key)) &&
+    (filters===undefined || (filters && typeof filters==='object' && !Array.isArray(filters) && Object.keys(filters).every(key=>FILTER_KEYS.has(key)))) &&
+    (limits===undefined || (limits && typeof limits==='object' && !Array.isArray(limits) && Object.keys(limits).every(key=>LIMIT_KEYS.has(key)))) &&
+    (body.cache_policy===undefined || ['USE_FRESH','BYPASS'].includes(body.cache_policy)) &&
+    (body.client_request_id===undefined || body.client_request_id===null || (typeof body.client_request_id==='string' && body.client_request_id.length<=200)) &&
     body.schema_version===VERSION && body.mode==='LIVE' &&
     Array.isArray(body.sources) && body.sources.length===1 && body.sources[0]===SOURCE &&
     typeof body.query==='string' && body.query.trim().length>0 && body.query.length<=2000 &&
     typeof body.idempotency_key==='string' && /^[A-Za-z0-9._:-]{8,128}$/.test(body.idempotency_key) &&
-    (!body.limits || (body.limits.max_pages===undefined || body.limits.max_pages===1) &&
-      (body.limits.max_listings===undefined || (Number.isInteger(body.limits.max_listings) && body.limits.max_listings>=1 && body.limits.max_listings<=20)));
+    (!limits || (limits.max_pages===undefined || limits.max_pages===1) &&
+      (limits.max_listings===undefined || (Number.isInteger(limits.max_listings) && limits.max_listings>=1 && limits.max_listings<=20)) &&
+      (limits.max_search_variants===undefined || (Number.isInteger(limits.max_search_variants) && limits.max_search_variants>=1 && limits.max_search_variants<=10)) &&
+      (limits.timeout_seconds===undefined || (Number.isInteger(limits.timeout_seconds) && limits.timeout_seconds>=5 && limits.timeout_seconds<=900)));
 }
 function readiness(env) {
   const checks=[
