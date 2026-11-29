@@ -146,3 +146,23 @@ async def test_cli_requires_explicit_permission(tmp_path):
     from cli import run
     assert await run(Namespace(url=SEARCH, authorized=False, output=tmp_path / "out.jsonl")) == 2
     assert not (tmp_path / "out.jsonl").exists()
+
+@pytest.mark.asyncio
+async def test_card_text_redacts_seller_contact(tmp_path):
+    html = (
+        '<div class="a-card"><a href="/a/show/1">Генератор</a>'
+        '<span>12 500 ₸, +7 (701) 123-45-67, seller@example.invalid</span>'
+        '<a href="tel:87011234567">Позвонить продавцу</a></div>'
+    )
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(200, text=html, headers={"content-type": "text/html"})
+    )
+    output = tmp_path / "out.jsonl"
+    async with httpx.AsyncClient(transport=transport) as http:
+        client = KolesaHtmlClient(http_client=http, limiter=NoWaitLimiter())
+        assert await client.fetch_and_forward(SEARCH, JsonLinesConsumer(output)) == 1
+    text = output.read_text(encoding="utf-8")
+    assert "12 500 ₸" in text
+    assert "123-45-67" not in text
+    assert "Позвонить продавцу" not in text
+    assert "seller@example.invalid" not in text

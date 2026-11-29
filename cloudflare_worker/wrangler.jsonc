@@ -1,0 +1,9 @@
+{
+  "name": "shrot47-price-parser-owner",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-11-22",
+  "workers_dev": true,
+  "keep_vars": true,
+  "durable_objects": {"bindings": [{"name": "JOBS", "class_name": "GlobalKolesaJobs"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["GlobalKolesaJobs"]}]
+}

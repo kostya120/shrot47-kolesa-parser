@@ -1,0 +1,24 @@
+name: Owner Worker offline security tests
+
+on:
+  pull_request:
+    paths:
+      - 'cloudflare_worker/src/**'
+      - 'tests/owner-worker.test.mjs'
+      - '.github/workflows/owner-worker-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify fail-closed owner-only Worker
+        run: node --test tests/owner-worker.test.mjs
