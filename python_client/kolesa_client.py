@@ -10,6 +10,7 @@ import asyncio
 import fcntl
 import json
 import os
+import re
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -258,11 +259,22 @@ class KolesaHtmlClient:
 
     def _extract_cards(self, html: str, page_url: str) -> list[RawListingCard]:
         soup = BeautifulSoup(html, "html.parser")
+        for contact in soup.select('a[href^="tel:" i], a[href^="mailto:" i]'):
+            contact.decompose()
         cards: list[RawListingCard] = []
         seen_identifiers: set[tuple[str, str]] = set()
         for selector in self.settings.card_selectors:
             for node in soup.select(selector):
                 raw_text = node.get_text(" ", strip=True)
+                raw_text = re.sub(
+                    r"(?<!\w)(?:(?:\+7|7|8)[\s.-]*)?\(?[67]\d{2}\)?[\s.-]*"
+                    r"\d{3}[\s.-]*\d{2}[\s.-]*\d{2}(?!\w)",
+                    "[REDACTED_CONTACT]", raw_text,
+                )
+                raw_text = re.sub(
+                    r"[\w.+%-]+@[\w.-]+\.[a-zA-Z]{2,}",
+                    "[REDACTED_CONTACT]", raw_text,
+                )
                 if not raw_text:
                     continue
                 raw_id = node.get("data-id") or node.get("data-listing-id")
