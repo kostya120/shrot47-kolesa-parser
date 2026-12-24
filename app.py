@@ -13,7 +13,15 @@ DEFAULT_OUT_DIR = APP_DIR / "outputs" / "streamlit"
 
 # Make the sibling parser importable when Streamlit is started from any folder.
 sys.path.insert(0, str(APP_DIR))
-from kolesa_parser import Listing, fetch, parse_page, set_page, write_outputs  # noqa: E402
+from kolesa_parser import (  # noqa: E402
+    Listing,
+    UnsafeURL,
+    fetch,
+    is_allowed_kolesa_url,
+    parse_page,
+    set_page,
+    write_outputs,
+)
 
 
 st.set_page_config(page_title="Kolesa.kz Parser", page_icon="🚗", layout="wide")
@@ -39,6 +47,18 @@ with st.sidebar:
     page_param = st.text_input("Параметр страницы", value="page")
     out_dir = st.text_input("Папка результатов", value=str(DEFAULT_OUT_DIR))
     start = st.button("Запустить сбор", type="primary", use_container_width=True)
+
+
+def output_directory(raw: str) -> Path:
+    """Keep Streamlit writes inside the project's outputs folder."""
+    root = (APP_DIR / "outputs").resolve()
+    candidate = Path(raw).expanduser()
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    resolved = candidate.resolve()
+    if resolved != root and root not in resolved.parents:
+        raise UnsafeURL("Папка результатов должна оставаться внутри outputs")
+    return resolved
 
 
 def run_collection(start_url: str, page_count: int, pause: float, parameter: str) -> list[Listing]:
@@ -70,14 +90,19 @@ def run_collection(start_url: str, page_count: int, pause: float, parameter: str
 
 
 if start:
-    if not url.lower().startswith(("https://kolesa.kz", "https://www.kolesa.kz")):
-        st.error("Разрешены только HTTPS-URL домена kolesa.kz.")
+    if not is_allowed_kolesa_url(url):
+        st.error("Разрешены только HTTPS-адреса kolesa.kz и www.kolesa.kz, без логина и пароля в ссылке.")
     else:
-        with st.spinner("Собираю публичные страницы..."):
-            listings = run_collection(url, int(pages), float(delay), page_param.strip() or "page")
-            write_outputs(listings, Path(out_dir).expanduser())
-        st.session_state["listings"] = [asdict(item) for item in listings]
-        st.session_state["last_output_dir"] = str(Path(out_dir).expanduser())
+        try:
+            target = output_directory(out_dir)
+        except UnsafeURL as exc:
+            st.error(str(exc))
+        else:
+            with st.spinner("Собираю публичные страницы..."):
+                listings = run_collection(url, int(pages), float(delay), page_param.strip() or "page")
+                write_outputs(listings, target)
+            st.session_state["listings"] = [asdict(item) for item in listings]
+            st.session_state["last_output_dir"] = str(target)
 
 
 def load_existing() -> list[dict]:

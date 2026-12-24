@@ -17,11 +17,39 @@ from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
+from urllib.error import URLError
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 BASE_URL = "https://kolesa.kz"
+ALLOWED_HOSTS = {"kolesa.kz", "www.kolesa.kz"}
 USER_AGENT = "KolesaPublicParser/1.0 (+owner-controlled, respectful rate limit)"
+
+
+class UnsafeURL(ValueError):
+    """Raised when a URL is not a public HTTPS page on kolesa.kz."""
+
+
+def is_allowed_kolesa_url(url: str) -> bool:
+    """Accept only https://kolesa.kz and https://www.kolesa.kz on port 443.
+
+    A prefix check is not enough: kolesa.kz.evil.com, user@host and http://
+    would otherwise pass.
+    """
+    parsed = urlparse((url or "").strip())
+    if parsed.scheme != "https" or parsed.username or parsed.password:
+        return False
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if host not in ALLOWED_HOSTS or parsed.port not in (None, 443):
+        return False
+    return True
+
+
+class _KolesaRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_allowed_kolesa_url(newurl):
+            raise UnsafeURL("Редирект уводит за пределы kolesa.kz")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 @dataclass
@@ -97,8 +125,22 @@ def set_page(url: str, page: int, page_param: str) -> str:
 
 
 def fetch(url: str, timeout: int = 30) -> str:
+    if not is_allowed_kolesa_url(url):
+        raise UnsafeURL("Разрешены только https://kolesa.kz и https://www.kolesa.kz")
+    opener = build_opener(_KolesaRedirect)
     request = Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8"})
-    with urlopen(request, timeout=timeout) as response:
+    try:
+        response = opener.open(request, timeout=timeout)
+    except UnsafeURL:
+        raise
+    except URLError as exc:
+        if isinstance(exc.reason, UnsafeURL):
+            raise exc.reason
+        raise
+    with response:
+        final = response.geturl()
+        if not is_allowed_kolesa_url(final):
+            raise UnsafeURL("Итоговый адрес уводит за пределы kolesa.kz")
         charset = response.headers.get_content_charset() or "utf-8"
         return response.read().decode(charset, errors="replace")
 
@@ -237,6 +279,8 @@ def main() -> int:
         ap.error("--pages должен быть от 1 до 100")
     if args.delay < 1:
         ap.error("--delay не должен быть меньше 1 секунды")
+    if not is_allowed_kolesa_url(args.url):
+        ap.error("Разрешены только https://kolesa.kz и https://www.kolesa.kz")
 
     all_items: list[Listing] = []
     seen: set[str] = set()

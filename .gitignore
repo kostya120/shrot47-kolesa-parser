@@ -16,6 +16,17 @@ outputs/
 # Streamlit
 .streamlit/secrets.toml
 
+# Secrets and local databases
+.env
+.env.*
+*.pem
+*.key
+*.db
+*.sqlite
+*.sqlite3
+credentials.json
+secrets.toml
+
 # Editors and OS
 .vscode/
 .idea/
