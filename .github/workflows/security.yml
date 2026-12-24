@@ -39,7 +39,7 @@ jobs:
           # CVE-2026-137940 is Pillow ImageMath. Fix is 13.1.0, which is not on PyPI yet
           # (latest is 13.0.0). This parser does not decode TIFF or run ImageMath.
           # The ignore is this CVE only; remove it when pillow>=13.1.0 installs.
-          python -m pip-audit --ignore-vuln CVE-2026-137940
+          pip-audit --ignore-vuln CVE-2026-137940
   python:
     runs-on: ubuntu-latest
     timeout-minutes: 10
